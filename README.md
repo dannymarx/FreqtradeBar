@@ -2,7 +2,7 @@
 
 A macOS menu bar app for managing and monitoring [Freqtrade](https://www.freqtrade.io/) bots.
 
-![macOS](https://img.shields.io/badge/macOS-13%2B-blue) ![Swift](https://img.shields.io/badge/Swift-5.9-orange)
+![macOS](https://img.shields.io/badge/macOS-15.6%2B-blue) ![Swift](https://img.shields.io/badge/Swift-5.9-orange)
 
 ![FreqtradeBar screenshot](docs/screenshot.png)
 
@@ -18,7 +18,7 @@ A macOS menu bar app for managing and monitoring [Freqtrade](https://www.freqtra
 
 ## Requirements
 
-- macOS 13 or later
+- macOS 15.6 or later
 - Xcode 15+ (to build)
 - One or more Freqtrade installations with the REST API enabled
 
