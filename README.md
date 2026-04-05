@@ -25,7 +25,7 @@ Then open normally.
 - Start and stop bots directly from the menu bar
 - Opens FreqUI in your browser with one click
 - Polls each bot's API every 30 seconds
-- Stores API credentials in the macOS Keychain
+- Stores API credentials locally in app preferences
 - Auto-detects strategies from `user_data/strategies/*.py` when you pick a project folder
 
 ## Requirements
@@ -61,7 +61,7 @@ Open **Settings** from the popover footer and add a bot:
 | Binary path | Leave empty to use `.venv/bin/freqtrade` inside the project folder |
 | Strategy | Picked from a dropdown if `.py` files are found in `user_data/strategies/` |
 | Extra config | Optional second `--config` flag passed to Freqtrade |
-| Username / Password | Freqtrade API credentials, stored in Keychain |
+| Username / Password | Freqtrade API credentials |
 
 ## How bots are launched
 
@@ -85,7 +85,7 @@ The host field accepts any address, so you can point it at a remote machine or D
 ## Notes
 
 - Bot configs are saved in `UserDefaults` as JSON
-- Credentials are stored in the macOS Keychain under `{uuid}.username` / `{uuid}.password`
+- Bot configs and credentials are saved in `UserDefaults` as JSON
 - The app uses `MenuBarExtra` (SwiftUI) and requires no background agent or helper tool
 
 ## License

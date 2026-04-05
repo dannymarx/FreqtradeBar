@@ -26,25 +26,21 @@ struct FreqtradeBarApp: App {
 
 // MARK: - Models
 
-struct BotCredentials {
-    let username: String
-    let password: String
-}
-
 struct BotConfig: Identifiable, Codable {
     var id: UUID
     var name: String
-    var host: String            // default "127.0.0.1" — supports remote/Docker instances
+    var host: String
     var port: Int
     var projectPath: String
-    var customBinaryPath: String // empty = use .venv/bin/freqtrade relative to projectPath
+    var customBinaryPath: String
     var strategy: String
-    var extraConfigPath: String  // optional second --config flag; empty = unused
-    var stakeCurrency: String    // default "USDT" — used for profit display
+    var extraConfigPath: String
+    var stakeCurrency: String
+    var username: String
+    var password: String
 
-    // CodingKeys with defaults for backward compat with existing saved configs
     enum CodingKeys: String, CodingKey {
-        case id, name, host, port, projectPath, customBinaryPath, strategy, extraConfigPath, stakeCurrency
+        case id, name, host, port, projectPath, customBinaryPath, strategy, extraConfigPath, stakeCurrency, username, password
     }
 
     init(from decoder: Decoder) throws {
@@ -58,11 +54,14 @@ struct BotConfig: Identifiable, Codable {
         strategy         = try c.decode(String.self, forKey: .strategy)
         extraConfigPath  = try c.decodeIfPresent(String.self, forKey: .extraConfigPath)  ?? ""
         stakeCurrency    = try c.decodeIfPresent(String.self, forKey: .stakeCurrency)    ?? "USDT"
+        username         = try c.decodeIfPresent(String.self, forKey: .username)         ?? ""
+        password         = try c.decodeIfPresent(String.self, forKey: .password)         ?? ""
     }
 
     init(id: UUID, name: String, host: String = "127.0.0.1", port: Int,
          projectPath: String, customBinaryPath: String = "", strategy: String,
-         extraConfigPath: String = "", stakeCurrency: String = "USDT") {
+         extraConfigPath: String = "", stakeCurrency: String = "USDT",
+         username: String = "", password: String = "") {
         self.id               = id
         self.name             = name
         self.host             = host
@@ -72,30 +71,14 @@ struct BotConfig: Identifiable, Codable {
         self.strategy         = strategy
         self.extraConfigPath  = extraConfigPath
         self.stakeCurrency    = stakeCurrency
+        self.username         = username
+        self.password         = password
     }
 
-    // Derived paths
     var resolvedBinaryPath: String {
         customBinaryPath.isEmpty ? projectPath + "/.venv/bin/freqtrade" : customBinaryPath
     }
     var configPath: String { projectPath + "/user_data/config.json" }
-
-    var credentials: BotCredentials {
-        BotCredentials(
-            username: Keychain.load(account: "\(id).username") ?? "",
-            password: Keychain.load(account: "\(id).password") ?? ""
-        )
-    }
-
-    func saveCredentials(username: String, password: String) {
-        Keychain.save(username, account: "\(id).username")
-        Keychain.save(password, account: "\(id).password")
-    }
-
-    func deleteCredentials() {
-        Keychain.delete(account: "\(id).username")
-        Keychain.delete(account: "\(id).password")
-    }
 }
 
 struct BotStatus {
@@ -119,15 +102,11 @@ class BotManager: ObservableObject {
     private let configsKey = "botConfigs"
     private let pidsKey    = "botPIDs"
     private var pids: [UUID: Int32] = [:]
-    private var credentialsCache: [UUID: BotCredentials] = [:]
 
     init() {
         pids = loadPIDs()
         configs = loadConfigs()
-        for config in configs {
-            statuses[config.id] = BotStatus()
-            credentialsCache[config.id] = config.credentials  // read Keychain once per bot at startup
-        }
+        for config in configs { statuses[config.id] = BotStatus() }
         Task { await refresh() }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { await self?.refresh() }
@@ -143,9 +122,8 @@ class BotManager: ObservableObject {
         isRefreshing = true
         await withTaskGroup(of: (UUID, Bool, Double?, Int).self) { group in
             for config in configs {
-                let creds = credentialsCache[config.id] ?? BotCredentials(username: "", password: "")
                 group.addTask {
-                    let api = FreqtradeAPI(config: config, credentials: creds)
+                    let api = FreqtradeAPI(config: config)
                     let isRunning = await api.ping()
                     let profit    = isRunning ? await api.totalProfit() : nil
                     let trades    = isRunning ? await api.openTradesCount() : 0
@@ -194,26 +172,15 @@ class BotManager: ObservableObject {
 
     // MARK: - Config Management
 
-    func addConfig(_ config: BotConfig, username: String, password: String) {
-        config.saveCredentials(username: username, password: password)
-        credentialsCache[config.id] = BotCredentials(username: username, password: password)
+    func addConfig(_ config: BotConfig) {
         configs.append(config)
         statuses[config.id] = BotStatus()
-    }
-
-    func updateCredentials(for id: UUID, username: String, password: String) {
-        credentialsCache[id] = BotCredentials(username: username, password: password)
-        if let config = configs.first(where: { $0.id == id }) {
-            config.saveCredentials(username: username, password: password)
-        }
     }
 
     func removeConfig(_ config: BotConfig) {
         if let pid = pids[config.id] { kill(pid, SIGTERM) }
         pids.removeValue(forKey: config.id)
         persistPIDs()
-        config.deleteCredentials()
-        credentialsCache.removeValue(forKey: config.id)
         configs.removeAll { $0.id == config.id }
         statuses.removeValue(forKey: config.id)
     }

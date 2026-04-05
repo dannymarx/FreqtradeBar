@@ -222,9 +222,8 @@ struct BotFormView: View {
         _customBinaryPath = State(initialValue: config?.customBinaryPath ?? "")
         _strategy         = State(initialValue: config?.strategy ?? "")
         _extraConfigPath  = State(initialValue: config?.extraConfigPath ?? "")
-        let creds         = config?.credentials
-        _username         = State(initialValue: creds?.username ?? "")
-        _password         = State(initialValue: creds?.password ?? "")
+        _username         = State(initialValue: config?.username ?? "")
+        _password         = State(initialValue: config?.password ?? "")
         _detectedStrategies = State(initialValue: BotFormView.scanStrategies(in: config?.projectPath ?? ""))
     }
 
@@ -360,7 +359,8 @@ struct BotFormView: View {
             existing.customBinaryPath = customBinaryPath
             existing.strategy         = strategy
             existing.extraConfigPath  = extraConfigPath
-            manager.updateCredentials(for: existing.id, username: username, password: password)
+            existing.username = username
+            existing.password = password
             manager.configs[idx] = existing
         } else {
             let config = BotConfig(id: UUID(), name: name,
@@ -370,8 +370,10 @@ struct BotFormView: View {
                                    customBinaryPath: customBinaryPath,
                                    strategy: strategy,
                                    extraConfigPath: extraConfigPath,
-                                   stakeCurrency: stakeCurrency.isEmpty ? "USDT" : stakeCurrency)
-            manager.addConfig(config, username: username, password: password)
+                                   stakeCurrency: stakeCurrency.isEmpty ? "USDT" : stakeCurrency,
+                                   username: username,
+                                   password: password)
+            manager.addConfig(config)
         }
         dismiss()
     }
