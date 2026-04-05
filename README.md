@@ -6,6 +6,18 @@ A macOS menu bar app for managing and monitoring [Freqtrade](https://www.freqtra
 
 ![FreqtradeBar screenshot](docs/screenshot.png)
 
+## Installation
+
+Download the latest `FreqtradeBar.dmg` from [Releases](https://github.com/dannymarx/FreqtradeBar/releases), open it, and drag FreqtradeBar to Applications.
+
+**First launch:** macOS will say the app is "damaged" because it's unsigned. Run this once in Terminal:
+
+```sh
+xattr -cr /Applications/FreqtradeBar.app
+```
+
+Then open normally.
+
 ## What it does
 
 - Shows all your configured bots in a menu bar popover
