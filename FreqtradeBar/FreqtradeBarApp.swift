@@ -119,11 +119,15 @@ class BotManager: ObservableObject {
     private let configsKey = "botConfigs"
     private let pidsKey    = "botPIDs"
     private var pids: [UUID: Int32] = [:]
+    private var credentialsCache: [UUID: BotCredentials] = [:]
 
     init() {
         pids = loadPIDs()
         configs = loadConfigs()
-        for config in configs { statuses[config.id] = BotStatus() }
+        for config in configs {
+            statuses[config.id] = BotStatus()
+            credentialsCache[config.id] = config.credentials  // read Keychain once per bot at startup
+        }
         Task { await refresh() }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { await self?.refresh() }
@@ -139,8 +143,9 @@ class BotManager: ObservableObject {
         isRefreshing = true
         await withTaskGroup(of: (UUID, Bool, Double?, Int).self) { group in
             for config in configs {
+                let creds = credentialsCache[config.id] ?? BotCredentials(username: "", password: "")
                 group.addTask {
-                    let api = FreqtradeAPI(config: config)
+                    let api = FreqtradeAPI(config: config, credentials: creds)
                     let isRunning = await api.ping()
                     let profit    = isRunning ? await api.totalProfit() : nil
                     let trades    = isRunning ? await api.openTradesCount() : 0
@@ -189,9 +194,18 @@ class BotManager: ObservableObject {
 
     // MARK: - Config Management
 
-    func addConfig(_ config: BotConfig) {
+    func addConfig(_ config: BotConfig, username: String, password: String) {
+        config.saveCredentials(username: username, password: password)
+        credentialsCache[config.id] = BotCredentials(username: username, password: password)
         configs.append(config)
         statuses[config.id] = BotStatus()
+    }
+
+    func updateCredentials(for id: UUID, username: String, password: String) {
+        credentialsCache[id] = BotCredentials(username: username, password: password)
+        if let config = configs.first(where: { $0.id == id }) {
+            config.saveCredentials(username: username, password: password)
+        }
     }
 
     func removeConfig(_ config: BotConfig) {
@@ -199,6 +213,7 @@ class BotManager: ObservableObject {
         pids.removeValue(forKey: config.id)
         persistPIDs()
         config.deleteCredentials()
+        credentialsCache.removeValue(forKey: config.id)
         configs.removeAll { $0.id == config.id }
         statuses.removeValue(forKey: config.id)
     }

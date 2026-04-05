@@ -360,7 +360,7 @@ struct BotFormView: View {
             existing.customBinaryPath = customBinaryPath
             existing.strategy         = strategy
             existing.extraConfigPath  = extraConfigPath
-            existing.saveCredentials(username: username, password: password)
+            manager.updateCredentials(for: existing.id, username: username, password: password)
             manager.configs[idx] = existing
         } else {
             let config = BotConfig(id: UUID(), name: name,
@@ -371,8 +371,7 @@ struct BotFormView: View {
                                    strategy: strategy,
                                    extraConfigPath: extraConfigPath,
                                    stakeCurrency: stakeCurrency.isEmpty ? "USDT" : stakeCurrency)
-            config.saveCredentials(username: username, password: password)
-            manager.addConfig(config)
+            manager.addConfig(config, username: username, password: password)
         }
         dismiss()
     }

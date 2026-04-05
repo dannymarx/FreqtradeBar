@@ -50,14 +50,14 @@ struct Keychain {
 
 struct FreqtradeAPI {
     let config: BotConfig
+    let credentials: BotCredentials
 
     private var baseURL: String { "http://\(config.host):\(config.port)/api/v1" }
 
     private func fetch(_ path: String) async -> Data? {
         guard let url = URL(string: "\(baseURL)\(path)") else { return nil }
         var req = URLRequest(url: url, timeoutInterval: 5)
-        let creds = config.credentials
-        let token = "\(creds.username):\(creds.password)"
+        let token = "\(credentials.username):\(credentials.password)"
         if let data = token.data(using: .utf8) {
             req.setValue("Basic \(data.base64EncodedString())", forHTTPHeaderField: "Authorization")
         }
