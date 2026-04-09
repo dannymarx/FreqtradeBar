@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import ServiceManagement
 
 // MARK: - Menu Popup
 
@@ -150,6 +151,25 @@ struct SettingsView: View {
             }
             .listStyle(.inset)
             .frame(minHeight: 100)
+
+            Divider()
+
+            Toggle("Launch at Login", isOn: Binding(
+                get: { SMAppService.mainApp.status == .enabled },
+                set: { enabled in
+                    do {
+                        if enabled {
+                            try SMAppService.mainApp.register()
+                        } else {
+                            try SMAppService.mainApp.unregister()
+                        }
+                    } catch {
+                        // non-fatal: user can change this in System Settings > General > Login Items
+                    }
+                }
+            ))
+            .padding(.horizontal)
+            .padding(.top, 10)
 
             Divider()
 
