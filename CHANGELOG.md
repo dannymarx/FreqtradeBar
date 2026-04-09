@@ -2,7 +2,7 @@
 
 All notable changes to FreqtradeBar are documented here.
 
-## [Unreleased] — v1.2
+## [1.2.0] — 2026-04-09
 
 ### Added
 - Launch at Login toggle in Settings
