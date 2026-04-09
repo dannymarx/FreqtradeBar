@@ -32,10 +32,15 @@ struct FreqtradeAPI {
         return json["profit_all_coin"] as? Double
     }
 
-    func openTradesCount() async -> Int {
+    func openTrades() async -> [(id: Int, pair: String)] {
         guard let data = await fetch("/status"),
               let json = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
-        else { return 0 }
-        return json.count
+        else { return [] }
+        return json.compactMap { trade in
+            guard let id = trade["trade_id"] as? Int,
+                  let pair = trade["pair"] as? String
+            else { return nil }
+            return (id: id, pair: pair)
+        }
     }
 }
