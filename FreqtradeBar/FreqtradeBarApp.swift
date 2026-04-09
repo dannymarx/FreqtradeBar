@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import Darwin
+import UserNotifications
 
 @main
 struct FreqtradeBarApp: App {
@@ -106,11 +107,20 @@ class BotManager: ObservableObject {
     @Published var autoStartBots: Bool = false {
         didSet { UserDefaults.standard.set(autoStartBots, forKey: autoStartKey) }
     }
+    private let notificationsKey = "notificationsEnabled"
+    @Published var notificationsEnabled: Bool = false {
+        didSet {
+            UserDefaults.standard.set(notificationsEnabled, forKey: notificationsKey)
+            if notificationsEnabled { requestNotificationPermission() }
+        }
+    }
+    private var previousTradeInfo: [UUID: [Int: String]] = [:]
 
     init() {
         pids = loadPIDs()
         configs = loadConfigs()
         autoStartBots = UserDefaults.standard.bool(forKey: autoStartKey)
+        notificationsEnabled = UserDefaults.standard.bool(forKey: notificationsKey)
         for config in configs { statuses[config.id] = BotStatus() }
         if autoStartBots {
             for config in configs { start(config) }
@@ -128,20 +138,32 @@ class BotManager: ObservableObject {
     func refresh() async {
         guard !configs.isEmpty else { return }
         isRefreshing = true
-        await withTaskGroup(of: (UUID, Bool, Double?, Int).self) { group in
+        await withTaskGroup(of: (UUID, String, Bool, Double?, [(id: Int, pair: String)]).self) { group in
             for config in configs {
                 group.addTask {
                     let api = FreqtradeAPI(config: config)
                     let isRunning = await api.ping()
                     let profit    = isRunning ? await api.totalProfit() : nil
-                    let trades    = isRunning ? await api.openTradesCount() : 0
-                    return (config.id, isRunning, profit, trades)
+                    let trades    = isRunning ? await api.openTrades() : []
+                    return (config.id, config.name, isRunning, profit, trades)
                 }
             }
-            for await (id, isRunning, profit, trades) in group {
+            for await (id, name, isRunning, profit, trades) in group {
                 let start = isRunning ? processStartTime(pid: pids[id]) : nil
+                let currentMap = Dictionary(uniqueKeysWithValues: trades.map { ($0.id, $0.pair) })
+                if notificationsEnabled, let previous = previousTradeInfo[id] {
+                    for tradeID in Set(currentMap.keys).subtracting(previous.keys) {
+                        sendNotification(title: "\(name): Trade Opened",
+                                         body: currentMap[tradeID] ?? "")
+                    }
+                    for tradeID in Set(previous.keys).subtracting(currentMap.keys) {
+                        sendNotification(title: "\(name): Trade Closed",
+                                         body: previous[tradeID] ?? "")
+                    }
+                }
+                previousTradeInfo[id] = currentMap
                 statuses[id] = BotStatus(isRunning: isRunning, profitUSDT: profit,
-                                         openTrades: trades, startTime: start)
+                                         openTrades: trades.count, startTime: start)
             }
         }
         isRefreshing = false
@@ -176,6 +198,28 @@ class BotManager: ObservableObject {
         pids.removeValue(forKey: config.id)
         persistPIDs()
         Task { try? await Task.sleep(for: .seconds(2)); await refresh() }
+    }
+
+    // MARK: - Notifications
+
+    private func requestNotificationPermission() {
+        Task {
+            try? await UNUserNotificationCenter.current()
+                .requestAuthorization(options: [.alert, .sound])
+        }
+    }
+
+    private func sendNotification(title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request)
     }
 
     // MARK: - Config Management

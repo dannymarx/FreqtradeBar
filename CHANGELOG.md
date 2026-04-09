@@ -7,6 +7,7 @@ All notable changes to FreqtradeBar are documented here.
 ### Added
 - Launch at Login toggle in Settings
 - Auto-start Bots on Launch toggle in Settings (starts all configured bots automatically on app launch)
+- Trade Notifications toggle in Settings — fires a native macOS notification when a trade opens or closes, with the bot name and trading pair
 
 ## [1.0.0] — 2026-04-05
 

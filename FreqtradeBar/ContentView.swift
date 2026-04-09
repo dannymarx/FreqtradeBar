@@ -175,6 +175,10 @@ struct SettingsView: View {
                 .padding(.horizontal)
                 .padding(.top, 4)
 
+            Toggle("Trade Notifications", isOn: $manager.notificationsEnabled)
+                .padding(.horizontal)
+                .padding(.top, 4)
+
             Divider()
 
             HStack {
