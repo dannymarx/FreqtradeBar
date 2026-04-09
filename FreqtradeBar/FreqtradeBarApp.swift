@@ -102,11 +102,19 @@ class BotManager: ObservableObject {
     private let configsKey = "botConfigs"
     private let pidsKey    = "botPIDs"
     private var pids: [UUID: Int32] = [:]
+    private let autoStartKey = "autoStartBots"
+    @Published var autoStartBots: Bool = false {
+        didSet { UserDefaults.standard.set(autoStartBots, forKey: autoStartKey) }
+    }
 
     init() {
         pids = loadPIDs()
         configs = loadConfigs()
+        autoStartBots = UserDefaults.standard.bool(forKey: autoStartKey)
         for config in configs { statuses[config.id] = BotStatus() }
+        if autoStartBots {
+            for config in configs { start(config) }
+        }
         Task { await refresh() }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { await self?.refresh() }

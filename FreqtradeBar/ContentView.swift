@@ -171,6 +171,10 @@ struct SettingsView: View {
             .padding(.horizontal)
             .padding(.top, 10)
 
+            Toggle("Auto-start Bots on Launch", isOn: $manager.autoStartBots)
+                .padding(.horizontal)
+                .padding(.top, 4)
+
             Divider()
 
             HStack {
